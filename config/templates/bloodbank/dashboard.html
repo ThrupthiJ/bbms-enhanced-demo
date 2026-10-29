@@ -1,0 +1,16 @@
+{% extends 'bloodbank/base.html' %}
+{% block title %}Dashboard | BBMS{% endblock %}{% block heading %}Dashboard{% endblock %}
+{% block content %}
+<section class="welcome hero"><div><p class="eyebrow">OVERVIEW</p><h2>Good work saves lives.</h2><p>Monitor blood-bank operations, inventory, and requests from one place.</p><a class="button" href="{% url 'storage' %}">Check inventory</a></div><div class="hero-icon">♥</div></section>
+<section class="stats-grid">
+  <article class="stat-card"><div class="stat-icon red">♡</div><p>Registered Donors</p><h2>{{ donor_count }}</h2><a href="{% url 'donors' %}">View donors →</a></article>
+  <article class="stat-card"><div class="stat-icon blue">▤</div><p>Component Batches</p><h2>{{ component_count }}</h2><a href="{% url 'components' %}">View components →</a></article>
+  <article class="stat-card"><div class="stat-icon green">▣</div><p>Available Units</p><h2>{{ available_units }}</h2><a href="{% url 'storage' %}">Manage inventory →</a></article>
+  <article class="stat-card"><div class="stat-icon amber">⇢</div><p>Dispatch Records</p><h2>{{ dispatch_count }}</h2><a href="{% url 'dispatches' %}">View dispatches →</a></article>
+</section>
+<section class="two-column">
+  <article class="panel"><div class="panel-header"><div><h2>Expiry watch</h2><p>Available stock expiring in the next 7 days.</p></div><span class="pill {% if expiring_count %}danger{% endif %}">{{ expiring_count }} alerts</span></div>
+  {% if expiring_records %}<div class="table-wrapper"><table><thead><tr><th>Batch</th><th>Location</th><th>Expiry</th><th>Units</th></tr></thead><tbody>{% for item in expiring_records %}<tr><td>{{ item.component.batch_number }}</td><td>{{ item.storage_location }}</td><td>{{ item.expiry_date }}</td><td>{{ item.available_units }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="empty">No available records expire in the next 7 days.</p>{% endif %}</article>
+  <article class="panel"><div class="panel-header"><div><h2>Quick actions</h2><p>Common operations</p></div></div><div class="quick-links"><a href="{% url 'donor_add' %}">＋ Register donor</a><a href="{% url 'component_add' %}">＋ Add component batch</a><a href="{% url 'storage_add' %}">＋ Add storage record</a><a href="{% url 'dispatch_add' %}">＋ Create dispatch</a><a href="{% url 'reports' %}">▥ Open reports</a></div><div class="forecast-note"><strong>Historical indicator</strong><p>Average monthly dispatched units across recorded months: {{ forecast_units }}. This is a simple historical average, not a validated medical or supply forecast.</p></div></article>
+</section>
+{% endblock %}

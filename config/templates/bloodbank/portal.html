@@ -1,0 +1,21 @@
+{% extends 'bloodbank/base.html' %}
+{% block title %}My Portal | BBMS{% endblock %}
+{% block heading %}My Portal{% endblock %}
+{% block content %}
+<section class="panel">
+  <h2>Welcome, {{ request.user.get_full_name|default:request.user.username }}</h2>
+  <p>Account role: <strong>{{ profile.get_role_display }}</strong></p>
+  {% if profile.role == 'hospital' %}
+    {% if profile.approved %}
+      <div class="panel-header"><p>Your blood component requests</p><a class="button" href="{% url 'hospital_request_add' %}">+ New Request</a></div>
+      <div class="table-wrapper"><table><thead><tr><th>Blood group</th><th>Component</th><th>Units</th><th>Needed by</th><th>Urgency</th><th>Status</th><th>Staff note</th></tr></thead><tbody>
+      {% for r in requests %}<tr><td>{{ r.blood_group }}</td><td>{{ r.get_component_type_display }}</td><td>{{ r.quantity_units }}</td><td>{{ r.needed_by }}</td><td>{{ r.urgency }}</td><td>{{ r.status }}</td><td>{{ r.review_note|default:'—' }}</td></tr>{% empty %}<tr><td colspan="7">You have not submitted any requests yet.</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="message warning">Your hospital account is waiting for staff approval. You can submit requests after approval.</p>{% endif %}
+  {% elif profile.role == 'donor' %}
+    <h3>My donor record</h3>
+    {% if donor_record %}<p><strong>Name:</strong> {{ donor_record.full_name }}</p><p><strong>Blood group:</strong> {{ donor_record.blood_group }}</p><p><strong>Screening status:</strong> {{ donor_record.screening_status }}</p><p><strong>Screening date:</strong> {{ donor_record.screening_date }}</p><p class="muted">Screening eligibility must be confirmed by blood-bank staff. This portal does not provide medical advice.</p>
+    {% else %}<p>No donor screening record is linked to this account yet. Contact blood-bank staff to check your registration.</p>{% endif %}
+  {% else %}<h3>Staff workspace</h3><p>Use the staff navigation to manage donor screening, components, cold storage, dispatches, hospital requests and audit history.</p>{% endif %}
+</section>
+{% endblock %}

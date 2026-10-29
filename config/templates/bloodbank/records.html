@@ -1,0 +1,42 @@
+{% extends 'bloodbank/base.html' %}
+{% block title %}{{ page_title }} | BBMS{% endblock %}
+{% block heading %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-header">
+    <div><h2>{{ page_title }}</h2><p>Search, review, edit, and manage records.</p></div>
+    <a class="button" href="{% url add_url %}">+ Add Record</a>
+  </div>
+  <form class="search-bar" method="get">
+    <input type="search" name="q" value="{{ search_query }}" placeholder="Search records..." aria-label="Search records">
+    <button class="button" type="submit">Search</button>
+    {% if search_query %}<a class="button button-secondary" href="{% url record_type %}">Clear</a>{% endif %}
+  </form>
+  <div class="table-wrapper"><table>
+    <thead><tr>
+      {% if record_type == 'donors' %}<th>Name</th><th>Blood Group</th><th>Age</th><th>Screening Date</th><th>Status</th>
+      {% elif record_type == 'components' %}<th>Batch Number</th><th>Donor</th><th>Component</th><th>Quantity</th><th>Separation Date</th>
+      {% elif record_type == 'storage' %}<th>Component Batch</th><th>Blood Group</th><th>Location</th><th>Expiry Date</th><th>Units</th><th>Status</th>
+      {% else %}<th>Recipient</th><th>Storage Record</th><th>Quantity</th><th>Dispatch Date</th><th>Authorized By</th><th>Status</th>{% endif %}
+      <th>Actions</th>
+    </tr></thead>
+    <tbody>
+    {% for record in records %}<tr>
+      {% if record_type == 'donors' %}
+        <td>{{ record.full_name }}</td><td><span class="pill">{{ record.blood_group }}</span></td><td>{{ record.age }}</td><td>{{ record.screening_date }}</td><td>{{ record.screening_status }}</td>
+        <td class="actions"><a href="{% url 'donor_edit' record.pk %}">Edit</a><form method="post" action="{% url 'donor_delete' record.pk %}" onsubmit="return confirm('Delete this donor record?');">{% csrf_token %}<button class="link-danger" type="submit">Delete</button></form></td>
+      {% elif record_type == 'components' %}
+        <td>{{ record.batch_number }}</td><td>{{ record.donor.full_name }}</td><td>{{ record.get_component_type_display }}</td><td>{{ record.quantity_units }}</td><td>{{ record.separation_date }}</td>
+        <td class="actions"><a href="{% url 'component_edit' record.pk %}">Edit</a><form method="post" action="{% url 'component_delete' record.pk %}" onsubmit="return confirm('Delete this component batch?');">{% csrf_token %}<button class="link-danger" type="submit">Delete</button></form></td>
+      {% elif record_type == 'storage' %}
+        <td>{{ record.component.batch_number }}</td><td>{{ record.component.donor.blood_group }}</td><td>{{ record.storage_location }}</td><td>{{ record.expiry_date }}</td><td>{{ record.available_units }}</td><td>{% if record.is_expired %}<span class="pill danger">Expired — verify</span>{% else %}<span class="pill">{{ record.status }}</span>{% endif %}</td>
+        <td class="actions"><a href="{% url 'storage_edit' record.pk %}">Edit</a><a target="_blank" rel="noopener" href="{% url 'qr_label' record.pk %}">QR</a><form method="post" action="{% url 'storage_delete' record.pk %}" onsubmit="return confirm('Delete this storage record?');">{% csrf_token %}<button class="link-danger" type="submit">Delete</button></form></td>
+      {% else %}
+        <td>{{ record.recipient_hospital }}</td><td>{{ record.storage.storage_location }}</td><td>{{ record.quantity_units }}</td><td>{{ record.dispatch_date }}</td><td>{{ record.authorized_by }}</td><td><span class="pill">{{ record.status }}</span></td>
+        <td class="actions"><a href="{% url 'dispatch_edit' record.pk %}">Edit</a><form method="post" action="{% url 'dispatch_delete' record.pk %}" onsubmit="return confirm('Delete this dispatch record?');">{% csrf_token %}<button class="link-danger" type="submit">Delete</button></form></td>
+      {% endif %}
+    </tr>{% empty %}<tr><td colspan="8" class="empty">No records found. Add a record or change your search.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

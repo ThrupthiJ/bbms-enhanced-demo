@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+# Django generated files
+staticfiles/
+*.log
+# Local database and secrets must not be committed
+db.sqlite3
+.env
+.env.*
+# IDE
+.vscode/
+.idea/

@@ -1,0 +1,17 @@
+{% extends 'bloodbank/base.html' %}
+{% block title %}Reports | BBMS{% endblock %}{% block heading %}Reports & Analytics{% endblock %}
+{% block content %}
+<section class="welcome"><h2>Operational summary</h2><p>Current totals from the BBMS database. Verify source records before making operational decisions.</p></section>
+<section class="stats-grid">
+{% for label,value in stats %}<article class="stat-card"><p>{{ label }}</p><h2>{{ value }}</h2></article>{% endfor %}
+<article class="stat-card"><p>Registered Donors</p><h2>{{ donors }}</h2></article>
+<article class="stat-card"><p>Eligible Screenings</p><h2>{{ eligible_donors }}</h2></article>
+<article class="stat-card"><p>Component Batches</p><h2>{{ components }}</h2></article>
+<article class="stat-card"><p>Available Units (unexpired)</p><h2>{{ available_units }}</h2></article>
+<article class="stat-card"><p>Expiry within 7 days</p><h2>{{ expiring }}</h2></article>
+<article class="stat-card"><p>Dispatch records</p><h2>{{ dispatches }}</h2></article>
+<article class="stat-card"><p>Dispatched</p><h2>{{ fulfilled }}</h2></article>
+<article class="stat-card"><p>Hospital requests</p><h2>{{ requests }}</h2></article>
+</section>
+<section class="panel"><div class="panel-header"><div><h2>Inventory export</h2><p>Download a CSV of stored components, blood groups, expiry dates, and unit counts.</p></div><a class="button" href="{% url 'export_report' %}">Export CSV</a></div><p class="field-help">Export requires a staff or administrator login.</p></section>
+{% endblock %}

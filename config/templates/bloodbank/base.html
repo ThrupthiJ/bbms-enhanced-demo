@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}BBMS | Blood Bank Management{% endblock %}</title>
+{% load static %}<link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="{% url 'dashboard' %}"><span class="brand-mark">♥</span> BBMS <span>Blood Bank Management</span></a>
+  <nav>
+    {% if user.is_staff or user.is_superuser %}
+      <a href="{% url 'dashboard' %}">▦ &nbsp; Dashboard</a>
+      <a href="{% url 'donors' %}">♡ &nbsp; Donor Screening</a>
+      <a href="{% url 'components' %}">▤ &nbsp; Component Separation</a>
+      <a href="{% url 'storage' %}">▣ &nbsp; Cold Storage</a>
+      <a href="{% url 'dispatches' %}">⇢ &nbsp; Dispatch Management</a>
+      <a href="{% url 'reports' %}">▥ &nbsp; Reports & Analytics</a>
+      <a href="{% url 'hospital_requests' %}">✚ &nbsp; Hospital Requests</a>
+      <a href="{% url 'audit_log' %}">◷ &nbsp; Audit Log</a>
+      <a href="/admin/">Administration</a>
+    {% endif %}
+    {% if user.is_authenticated %}
+      <a href="{% url 'portal' %}">◎ &nbsp; My Portal</a>
+      <form method="post" action="{% url 'logout' %}" class="nav-logout">{% csrf_token %}<button type="submit">↪ &nbsp; Sign out</button></form>
+    {% else %}<a href="{% url 'login' %}">↪ &nbsp; Staff / User Login</a><a href="{% url 'register' %}">＋ &nbsp; Create Account</a>{% endif %}
+  </nav>
+  <div class="sidebar-footer">Care • Safety • Traceability</div>
+</aside>
+<main class="main-content">
+  <header class="topbar"><div><p class="eyebrow">BLOOD BANK OPERATIONS</p><h1>{% block heading %}Dashboard{% endblock %}</h1><p>Manage donations, components, inventory and dispatch.</p></div><div class="topbar-right">{% if user.is_authenticated %}<span class="user-chip">BBMS</span>{% else %}<a class="top-link" href="{% url 'login' %}">Sign in</a>{% endif %}</div></header>
+  {% if messages %}{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
+  {% block content %}{% endblock %}
+  <footer class="site-footer">BBMS · Blood Bank Management System <span>Always verify expiry and eligibility before operational decisions.</span></footer>
+</main>
+</body></html>
