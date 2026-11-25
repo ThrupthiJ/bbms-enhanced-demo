@@ -38,7 +38,7 @@ def _audit(request, action, obj, description):
         # Audit logging should never hide the original successful operation.
         pass
 
-
+@login_required
 def dashboard(request):
     if not request.user.is_authenticated:
         return redirect('login')
