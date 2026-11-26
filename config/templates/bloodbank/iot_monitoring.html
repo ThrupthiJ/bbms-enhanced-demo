@@ -1,0 +1,129 @@
+
+{% extends 'bloodbank/base.html' %}
+
+{% block title %}IoT Monitoring | BBMS{% endblock %}
+{% block heading %}IoT Cold Storage Monitoring{% endblock %}
+
+{% block content %}
+<section class="panel">
+
+    <div class="panel-header">
+        <div>
+            <p class="eyebrow">SMART COLD STORAGE</p>
+            <h2>IoT Monitoring Dashboard</h2>
+            <p>Monitor simulated sensor readings and temperature alerts.</p>
+        </div>
+
+        <form method="post">
+            {% csrf_token %}
+            <button class="button" type="submit">
+                Generate Sensor Readings
+            </button>
+        </form>
+    </div>
+
+    <p class="pill">DEMO MODE — Simulated sensor data</p>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:22px 0;">
+
+        <div class="panel">
+            <p>Active Sensors</p>
+            <h2>{{ active_sensors }}</h2>
+        </div>
+
+        <div class="panel">
+            <p>Total Readings</p>
+            <h2>{{ total_readings }}</h2>
+        </div>
+
+        <div class="panel">
+            <p>Temperature Alerts</p>
+            <h2>{{ alert_count }}</h2>
+        </div>
+
+    </div>
+
+    <h2>Sensor Devices</h2>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">
+
+        {% for device in devices %}
+        <div class="panel">
+
+            <p class="eyebrow">{{ device.sensor_code }}</p>
+            <h3>{{ device.device_name }}</h3>
+
+            <p>
+                Storage: <strong>{{ device.storage.storage_location }}</strong>
+            </p>
+
+            {% if device.latest_reading %}
+
+                <h2>{{ device.latest_reading.temperature }} °C</h2>
+                <p>Humidity: {{ device.latest_reading.humidity }}%</p>
+
+                {% if device.latest_reading.alert_status == 'Normal' %}
+                    <span class="pill">Normal</span>
+                {% elif device.latest_reading.alert_status == 'High' %}
+                    <span class="pill danger">High Temperature Alert</span>
+                {% else %}
+                    <span class="pill danger">Low Temperature Alert</span>
+                {% endif %}
+
+                <p class="muted">
+                    Last reading: {{ device.latest_reading.recorded_at }}
+                </p>
+
+            {% else %}
+                <p>No readings available. Generate a reading.</p>
+            {% endif %}
+
+            <p class="muted">
+                Configured demo range:
+                {{ device.min_temperature }}°C –
+                {{ device.max_temperature }}°C
+            </p>
+
+        </div>
+        {% empty %}
+            <p>No active sensor devices registered.</p>
+        {% endfor %}
+
+    </div>
+
+    <h2 style="margin-top:30px;">Recent Sensor History</h2>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Sensor</th>
+                    <th>Storage</th>
+                    <th>Temperature</th>
+                    <th>Humidity</th>
+                    <th>Alert</th>
+                    <th>Recorded At</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for reading in recent_readings %}
+                <tr>
+                    <td>{{ reading.device.sensor_code }}</td>
+                    <td>{{ reading.device.storage.storage_location }}</td>
+                    <td>{{ reading.temperature }} °C</td>
+                    <td>{{ reading.humidity }}%</td>
+                    <td>{{ reading.get_alert_status_display }}</td>
+                    <td>{{ reading.recorded_at|date:"d M Y H:i:s" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6">No sensor readings available.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</section>
+{% endblock %}

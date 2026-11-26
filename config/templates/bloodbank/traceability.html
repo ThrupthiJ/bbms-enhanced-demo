@@ -1,0 +1,104 @@
+
+{% extends 'bloodbank/base.html' %}
+
+{% block title %}Component Traceability | BBMS{% endblock %}
+{% block heading %}Component Traceability{% endblock %}
+
+{% block content %}
+<section class="panel">
+    <p class="eyebrow">BBMS 2.0 · TRACEABILITY</p>
+    <h2>Component Tracking Details</h2>
+
+    <h3>Component Information</h3>
+    <div class="table-wrapper">
+        <table>
+            <tr><th>Component ID</th><td>{{ component.component_id }}</td></tr>
+            <tr><th>Batch Number</th><td>{{ component.batch_number }}</td></tr>
+            <tr><th>Component Type</th><td>{{ component.get_component_type_display }}</td></tr>
+            <tr><th>Quantity</th><td>{{ component.quantity_units }}</td></tr>
+            <tr><th>Separation Date</th><td>{{ component.separation_date }}</td></tr>
+        </table>
+    </div>
+
+    <h3>Donor Information</h3>
+    <div class="table-wrapper">
+        <table>
+            <tr><th>Donor Name</th><td>{{ component.donor.full_name }}</td></tr>
+            <tr><th>Blood Group</th><td>{{ component.donor.blood_group }}</td></tr>
+            <tr><th>Phone</th><td>{{ component.donor.phone }}</td></tr>
+        </table>
+    </div>
+
+    <h3>Original Donation</h3>
+    {% if component.donation %}
+    <div class="table-wrapper">
+        <table>
+            <tr><th>Donation ID</th><td>{{ component.donation.donation_id }}</td></tr>
+            <tr><th>Donation Date</th><td>{{ component.donation.donation_date }}</td></tr>
+            <tr><th>Collection Site</th><td>{{ component.donation.collection_site|default:"—" }}</td></tr>
+            <tr><th>Collection Status</th><td>{{ component.donation.get_collection_status_display }}</td></tr>
+        </table>
+    </div>
+    {% else %}
+        <p>This is a legacy component without a linked donation record.</p>
+    {% endif %}
+
+    <h3>Cold Storage History</h3>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Location</th>
+                    <th>Expiry Date</th>
+                    <th>Available Units</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in storage_records %}
+                <tr>
+                    <td>{{ item.storage_location }}</td>
+                    <td>{{ item.expiry_date }}</td>
+                    <td>{{ item.available_units }}</td>
+                    <td>{{ item.status }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4">No storage records found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h3>Dispatch History</h3>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Hospital</th>
+                    <th>Quantity</th>
+                    <th>Dispatch Date</th>
+                    <th>Authorized By</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in dispatch_records %}
+                <tr>
+                    <td>{{ item.recipient_hospital }}</td>
+                    <td>{{ item.quantity_units }}</td>
+                    <td>{{ item.dispatch_date }}</td>
+                    <td>{{ item.authorized_by }}</td>
+                    <td>{{ item.status }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5">No dispatch records found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <a class="button button-secondary" href="{% url 'components' %}">
+        Back to Components
+    </a>
+</section>
+{% endblock %}

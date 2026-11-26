@@ -1,8 +1,16 @@
+import uuid
+from django.core.exceptions import ValidationError
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from decimal import Decimal
+
+def generate_donation_id():
+    return f"DON-{uuid.uuid4().hex.upper()}"
 
 
+def generate_component_id():
+    return f"CMP-{uuid.uuid4().hex.upper()}"
 class DonorScreening(models.Model):
     BLOOD_GROUPS = [
         ('A+', 'A+'), ('A-', 'A-'), ('B+', 'B+'), ('B-', 'B-'),
@@ -19,20 +27,93 @@ class DonorScreening(models.Model):
 
     def __str__(self):
         return self.full_name
+class Donation(models.Model):
+    STATUS_CHOICES = [
+        ('Recorded', 'Recorded'),
+        ('Collected', 'Collected'),
+        ('Cancelled', 'Cancelled'),
+    ]
 
+    donation_id = models.CharField(
+        max_length=36,
+        unique=True,
+        default=generate_donation_id,
+        editable=False
+    )
+
+    donor = models.ForeignKey(
+        DonorScreening,
+        on_delete=models.PROTECT,
+        related_name='donations'
+    )
+
+    donation_date = models.DateField(default=timezone.localdate)
+    collection_site = models.CharField(max_length=150, blank=True)
+    collection_status = models.CharField(
+        max_length=12,
+        choices=STATUS_CHOICES,
+        default='Recorded'
+    )
+
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='recorded_donations'
+    )
+
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-donation_date', '-created_at']
+
+    def __str__(self):
+        return f'{self.donation_id} - {self.donor.full_name}'
 
 class ComponentSeparation(models.Model):
-    COMPONENT_TYPES = [('RBC', 'Red Blood Cells'), ('Plasma', 'Plasma'), ('Platelets', 'Platelets')]
-    donor = models.ForeignKey(DonorScreening, on_delete=models.PROTECT)
+    COMPONENT_TYPES = [
+        ('RBC', 'Red Blood Cells'),
+        ('Plasma', 'Plasma'),
+        ('Platelets', 'Platelets')
+    ]
+
+    component_id = models.CharField(
+    max_length=36,
+    unique=True,
+    default=generate_component_id,
+    editable=False
+)
+    donation = models.ForeignKey(
+        Donation,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='components'
+    )
+
+    donor = models.ForeignKey(
+        DonorScreening,
+        on_delete=models.PROTECT
+    )
+
     batch_number = models.CharField(max_length=30, unique=True)
     component_type = models.CharField(max_length=15, choices=COMPONENT_TYPES)
     quantity_units = models.PositiveIntegerField()
     separation_date = models.DateField()
 
+    def clean(self):
+        super().clean()
+
+        if self.donation_id and self.donor_id:
+            if self.donation.donor_id != self.donor_id:
+                raise ValidationError({
+                    'donation': 'The selected donation does not belong to this donor.'
+                })
+
     def __str__(self):
         return self.batch_number
-
-
 class ColdStorage(models.Model):
     STORAGE_STATUSES = [('Available', 'Available'), ('Reserved', 'Reserved'), ('Expired', 'Expired'), ('Quarantined', 'Quarantined')]
     component = models.ForeignKey(ComponentSeparation, on_delete=models.PROTECT)
@@ -49,9 +130,80 @@ class ColdStorage(models.Model):
         return self.storage_location
 
 
+class SensorDevice(models.Model):
+    sensor_code = models.CharField(max_length=50, unique=True)
+    storage = models.ForeignKey(
+        ColdStorage,
+        on_delete=models.PROTECT,
+        related_name='sensors'
+    )
+    device_name = models.CharField(max_length=100)
+    min_temperature = models.DecimalField(
+        max_digits=6, decimal_places=2
+    )
+    max_temperature = models.DecimalField(
+        max_digits=6, decimal_places=2
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.sensor_code} - {self.device_name}'
+
+
+
+class SensorReading(models.Model):
+    ALERT_CHOICES = [
+        ('Normal', 'Normal'),
+        ('High', 'High Temperature'),
+        ('Low', 'Low Temperature'),
+    ]
+
+    device = models.ForeignKey(
+        SensorDevice,
+        on_delete=models.CASCADE,
+        related_name='readings'
+    )
+
+    temperature = models.DecimalField(
+        max_digits=6,
+        decimal_places=2
+    )
+
+    humidity = models.DecimalField(
+        max_digits=6,
+        decimal_places=2
+    )
+
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    alert_status = models.CharField(
+        max_length=10,
+        choices=ALERT_CHOICES,
+        default='Normal'
+    )
+
+    def save(self, *args, **kwargs):
+        temperature = Decimal(str(self.temperature))
+
+        minimum = Decimal(str(self.device.min_temperature))
+        maximum = Decimal(str(self.device.max_temperature))
+
+        if temperature > maximum:
+            self.alert_status = 'High'
+        elif temperature < minimum:
+            self.alert_status = 'Low'
+        else:
+            self.alert_status = 'Normal'
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.device.sensor_code} - {self.alert_status}'
+
 class Dispatch(models.Model):
     DISPATCH_STATUSES = [('Pending', 'Pending'), ('Approved', 'Approved'), ('Dispatched', 'Dispatched'), ('Cancelled', 'Cancelled')]
-    storage = models.ForeignKey(ColdStorage, on_delete=models.PROTECT)
+    storage = models.ForeignKey(ColdStorage,on_delete=models.PROTECT)
     recipient_hospital = models.CharField(max_length=150)
     quantity_units = models.PositiveIntegerField()
     dispatch_date = models.DateField()

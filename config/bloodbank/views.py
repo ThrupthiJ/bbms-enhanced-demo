@@ -1,4 +1,5 @@
 import csv
+import random
 from datetime import timedelta
 from collections import defaultdict
 
@@ -15,9 +16,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import (DonorScreening, ComponentSeparation, ColdStorage, Dispatch,
-                     UserProfile, HospitalRequest, AuditEvent)
+                     UserProfile, HospitalRequest, AuditEvent, Donation,SensorDevice, SensorReading)
 from .forms import (DonorScreeningForm, ComponentSeparationForm, ColdStorageForm,
-                    DispatchForm, PublicRegistrationForm, HospitalRequestForm)
+                    DispatchForm, PublicRegistrationForm, HospitalRequestForm, DonationForm)
 
 
 CONFIG = {
@@ -71,7 +72,7 @@ def _records(request, key):
     model, form_class, title, add_url = CONFIG[key]
     records = model.objects.all().order_by('-id')
     if key == 'components':
-        records = records.select_related('donor')
+        records = records.select_related('donor', 'donation')
     elif key == 'storage':
         records = records.select_related('component', 'component__donor')
     elif key == 'dispatches':
@@ -80,7 +81,7 @@ def _records(request, key):
     if q:
         fields = {
             'donors': Q(full_name__icontains=q) | Q(phone__icontains=q) | Q(blood_group__icontains=q),
-            'components': Q(batch_number__icontains=q) | Q(component_type__icontains=q) | Q(donor__full_name__icontains=q),
+            'components': Q(batch_number__icontains=q) | Q(component_type__icontains=q) | Q(donor__full_name__icontains=q)| Q(component_id__icontains=q) | Q(donation__donation_id__icontains=q),
             'storage': Q(storage_location__icontains=q) | Q(component__batch_number__icontains=q) | Q(status__icontains=q),
             'dispatches': Q(recipient_hospital__icontains=q) | Q(status__icontains=q) | Q(authorized_by__icontains=q),
         }
@@ -352,3 +353,145 @@ def hospital_request_review(request, pk):
 @user_passes_test(lambda u: u.is_staff or u.is_superuser)
 def audit_log(request):
     return render(request, 'bloodbank/audit_log.html', {'events': AuditEvent.objects.select_related('actor')[:200]})
+@login_required
+@user_passes_test(lambda u: u.is_staff or u.is_superuser)
+def donation_add(request):
+    form = DonationForm(request.POST or None)
+
+    if request.method == 'POST' and form.is_valid():
+        donation = form.save(commit=False)
+        donation.recorded_by = request.user
+        donation.save()
+
+        _audit(
+            request,
+            'CREATE',
+            donation,
+            f'Donation {donation.donation_id} recorded'
+        )
+
+        messages.success(
+            request,
+            f'Donation recorded successfully. ID: {donation.donation_id}'
+        )
+        return redirect('donation_add')
+
+    return render(request, 'bloodbank/form.html', {
+        'form': form,
+        'page_title': 'Record New Donation',
+        'back_url': 'donors',
+        'editing': False,
+    })
+@login_required
+@user_passes_test(lambda u: u.is_staff or u.is_superuser)
+def donations(request):
+    query = request.GET.get('q', '').strip()
+
+    records = Donation.objects.select_related(
+        'donor', 'recorded_by'
+    ).order_by('-donation_date', '-created_at')
+
+    if query:
+        records = records.filter(
+            Q(donation_id__icontains=query) |
+            Q(donor__full_name__icontains=query) |
+            Q(donor__phone__icontains=query) |
+            Q(collection_site__icontains=query)
+        )
+
+    return render(request, 'bloodbank/donations.html', {
+        'donations': records,
+        'search_query': query,
+        'total_donations': records.count(),
+    })
+@login_required
+@user_passes_test(lambda u: u.is_staff or u.is_superuser)
+def component_traceability(request, pk):
+    component = get_object_or_404(
+        ComponentSeparation.objects.select_related(
+            'donor', 'donation'
+        ),
+        pk=pk
+    )
+
+    storage_records = ColdStorage.objects.filter(
+        component=component
+    ).order_by('-id')
+
+    dispatch_records = Dispatch.objects.filter(
+        storage__component=component
+    ).select_related('storage').order_by('-dispatch_date', '-id')
+
+    return render(request, 'bloodbank/traceability.html', {
+        'component': component,
+        'storage_records': storage_records,
+        'dispatch_records': dispatch_records,
+    })
+
+@login_required
+@user_passes_test(lambda u: u.is_staff or u.is_superuser)
+def iot_monitoring(request):
+
+    devices = SensorDevice.objects.select_related(
+        'storage'
+    ).filter(is_active=True).order_by('sensor_code')
+
+    # Generate new simulated readings when the button is clicked.
+    if request.method == 'POST':
+        created = 0
+
+        for device in devices:
+            minimum = float(device.min_temperature)
+            maximum = float(device.max_temperature)
+
+            # 80% normal readings; 20% alert demonstrations.
+            chance = random.random()
+
+            if chance < 0.8:
+                temperature = random.uniform(minimum, maximum)
+            elif chance < 0.9:
+                temperature = maximum + random.uniform(0.5, 2.0)
+            else:
+                temperature = minimum - random.uniform(0.5, 1.5)
+
+            humidity = random.uniform(40, 80)
+
+            SensorReading.objects.create(
+                device=device,
+                temperature=f'{temperature:.2f}',
+                humidity=f'{humidity:.2f}'
+            )
+            created += 1
+
+        if created:
+            messages.success(
+                request,
+                f'{created} simulated sensor reading(s) generated.'
+            )
+        else:
+            messages.warning(request, 'No active sensors found.')
+
+        return redirect('iot_monitoring')
+
+    devices = list(devices)
+
+    for device in devices:
+        device.latest_reading = device.readings.order_by(
+            '-recorded_at'
+        ).first()
+
+    recent_readings = SensorReading.objects.select_related(
+        'device', 'device__storage'
+    ).order_by('-recorded_at')[:25]
+
+    alert_count = SensorReading.objects.filter(
+        alert_status__in=['High', 'Low']
+    ).count()
+
+    return render(request, 'bloodbank/iot_monitoring.html', {
+        'devices': devices,
+        'recent_readings': recent_readings,
+        'active_sensors': len(devices),
+        'total_readings': SensorReading.objects.count(),
+        'alert_count': alert_count,
+    })

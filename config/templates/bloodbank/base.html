@@ -11,8 +11,10 @@
     {% if user.is_staff or user.is_superuser %}
       <a href="{% url 'dashboard' %}">▦ &nbsp; Dashboard</a>
       <a href="{% url 'donors' %}">♡ &nbsp; Donor Screening</a>
+      <a href="{% url 'donations' %}">♥ &nbsp; Donation Management</a>
       <a href="{% url 'components' %}">▤ &nbsp; Component Separation</a>
       <a href="{% url 'storage' %}">▣ &nbsp; Cold Storage</a>
+      <a href="{% url 'iot_monitoring' %}">◉ &nbsp; IoT Monitoring</a>
       <a href="{% url 'dispatches' %}">⇢ &nbsp; Dispatch Management</a>
       <a href="{% url 'reports' %}">▥ &nbsp; Reports & Analytics</a>
       <a href="{% url 'hospital_requests' %}">✚ &nbsp; Hospital Requests</a>

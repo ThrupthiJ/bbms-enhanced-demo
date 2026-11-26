@@ -39,4 +39,15 @@ urlpatterns = [
     path('accounts/password-reset/done/', auth_views.PasswordResetDoneView.as_view(template_name='registration/password_reset_done.html'), name='password_reset_done'),
     path('accounts/reset/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(template_name='registration/password_reset_confirm.html', success_url='/accounts/reset/done/'), name='password_reset_confirm'),
     path('accounts/reset/done/', auth_views.PasswordResetCompleteView.as_view(template_name='registration/password_reset_complete.html'), name='password_reset_complete'),
+    path('donations/add/', views.donation_add, name='donation_add'),
+    path('donations/', views.donations, name='donations'),
+    path(
+    'components/<int:pk>/traceability/',
+    views.component_traceability,
+    name='component_traceability'
+),path(
+    'iot-monitoring/',
+    views.iot_monitoring,
+    name='iot_monitoring'
+),
 ]

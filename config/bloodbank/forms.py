@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
-from .models import DonorScreening, ComponentSeparation, ColdStorage, Dispatch, HospitalRequest, UserProfile
+from .models import DonorScreening, ComponentSeparation, ColdStorage, Dispatch, HospitalRequest, UserProfile,Donation
 
 
 class StyledModelForm(forms.ModelForm):
@@ -19,10 +19,38 @@ class DonorScreeningForm(StyledModelForm):
 
 
 class ComponentSeparationForm(StyledModelForm):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # Only collected donations can be used for component processing.
+        self.fields['donation'].queryset = (
+            Donation.objects
+            .select_related('donor')
+            .filter(collection_status='Collected')
+            .order_by('-donation_date')
+        )
+
+        # Donation is compulsory for all newly created components.
+        # Existing legacy records can still be edited.
+        if not self.instance.pk:
+            self.fields['donation'].required = True
+
     class Meta:
         model = ComponentSeparation
-        fields = '__all__'
-        widgets = {'separation_date': forms.DateInput(attrs={'type': 'date'})}
+        fields = [
+            'donation',
+            'donor',
+            'batch_number',
+            'component_type',
+            'quantity_units',
+            'separation_date',
+        ]
+        widgets = {
+            'separation_date': forms.DateInput(
+                attrs={'type': 'date'}
+            )
+        }
 
 
 class ColdStorageForm(StyledModelForm):
@@ -67,3 +95,30 @@ class HospitalRequestForm(StyledModelForm):
         model = HospitalRequest
         fields = ('hospital_name', 'blood_group', 'component_type', 'quantity_units', 'needed_by', 'urgency')
         widgets = {'needed_by': forms.DateInput(attrs={'type': 'date'})}
+class DonationForm(forms.ModelForm):
+    class Meta:
+        model = Donation
+        fields = [
+            'donor',
+            'donation_date',
+            'collection_site',
+            'collection_status',
+            'notes',
+        ]
+
+        widgets = {
+            'donation_date': forms.DateInput(
+                attrs={'type': 'date'}
+            ),
+            'notes': forms.Textarea(
+                attrs={'rows': 3}
+            ),
+        }
+
+        labels = {
+            'donor': 'Select Donor',
+            'donation_date': 'Donation Date',
+            'collection_site': 'Collection Location',
+            'collection_status': 'Collection Status',
+            'notes': 'Additional Notes',
+        }

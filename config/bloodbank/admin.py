@@ -1,6 +1,16 @@
 from django.contrib import admin
-from .models import DonorScreening, ComponentSeparation, ColdStorage, Dispatch, UserProfile, HospitalRequest, AuditEvent
-
+from .models import (
+    DonorScreening,
+    Donation,
+    ComponentSeparation,
+    ColdStorage,
+    Dispatch,
+    UserProfile,
+    HospitalRequest,
+    AuditEvent,
+    SensorDevice,
+    SensorReading,
+)
 @admin.register(DonorScreening)
 class DonorScreeningAdmin(admin.ModelAdmin):
     list_display = ('full_name', 'blood_group', 'age', 'screening_date', 'screening_status')
@@ -42,3 +52,48 @@ class AuditEventAdmin(admin.ModelAdmin):
     list_display = ('created_at', 'actor', 'action', 'model_name', 'object_id', 'description')
     list_filter = ('action', 'model_name')
     readonly_fields = ('actor', 'action', 'model_name', 'object_id', 'description', 'created_at', 'ip_address')
+@admin.register(Donation)
+class DonationAdmin(admin.ModelAdmin):
+    list_display = (
+        'donation_id',
+        'donor',
+        'donation_date',
+        'collection_site',
+        'collection_status'
+    )
+
+    list_filter = ('collection_status', 'donation_date')
+
+    search_fields = (
+        'donation_id',
+        'donor__full_name',
+        'donor__phone'
+    )
+
+    readonly_fields = ('donation_id', 'created_at')
+@admin.register(SensorDevice)
+class SensorDeviceAdmin(admin.ModelAdmin):
+    list_display = (
+        'sensor_code',
+        'device_name',
+        'storage',
+        'min_temperature',
+        'max_temperature',
+        'is_active',
+    )
+    list_filter = ('is_active',)
+    search_fields = ('sensor_code', 'device_name', 'storage__storage_location')
+
+
+@admin.register(SensorReading)
+class SensorReadingAdmin(admin.ModelAdmin):
+    list_display = (
+        'device',
+        'temperature',
+        'humidity',
+        'alert_status',
+        'recorded_at',
+    )
+    list_filter = ('alert_status', 'recorded_at')
+    search_fields = ('device__sensor_code', 'device__device_name')
+    readonly_fields = ('recorded_at', 'alert_status')
